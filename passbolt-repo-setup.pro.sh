@@ -52,22 +52,22 @@ done
 
 function is_supported_distro() {
     local DISTROS=(
-            "debian12"
-            "debian13"
-            "raspbian"
-            "ubuntu24"
-            "ubuntu26"
-            "rhel9"
-	    # "rhel10"
-            "rocky9"
-	    # "rocky10"
-            "ol9"
-	    # "ol10"
-            "almalinux9"
-	    # "almalinux10"
-	    "opensuse-leap16"
-	    "sles16"
-          )
+      "debian12"
+      "debian13"
+      "raspbian"
+      "ubuntu24"
+      "ubuntu26"
+      "rhel9"
+      "rhel10"
+      "rocky9"
+      "rocky10"
+      "ol9"
+      "ol10"
+      "almalinux9"
+      "almalinux10"
+      "opensuse-leap16"
+      "sles16"
+    )
     for DISTRO in "${DISTROS[@]}"
     do
       # the ${VERSION_ID%.*} pattern is to remove minor version, aka rhel8 for rhel8.6
@@ -115,7 +115,6 @@ os_detect () {
   if [ -f /etc/debian_version ]
   then
       PACKAGE_MANAGER=apt
-
       # The section below is used to generate passbolt sources.list
       DISTRONAME=$(grep -E "^ID=" /etc/os-release | awk -F= '{print $2}')
       # CODENAME used for Debian family
@@ -126,29 +125,15 @@ os_detect () {
       then
           DISTRONAME="debian"
       fi
-      # We use buster debian package for bullseye
-      if [ "${CODENAME}" = "bullseye" ]
+
+      # Use the legacy 'buster' suite for 'bookworm' (Debian 12)
+      if [ "${CODENAME}" = "bookworm" ]
       then
           CODENAME="buster"
-      elif [ "${CODENAME}" = "bookworm" ]
-      then
-          CODENAME="buster"
-      # We use focal ubuntu package for jammy
-      elif [ "${CODENAME}" = "jammy" ]
-      then
-          CODENAME="focal"
-      # We use focal ubuntu package for noble
+      # Use the legacy 'focal' suite for 'noble' (Ubuntu 24.04)
       elif [ "${CODENAME}" = "noble" ]
       then
           CODENAME="focal"
-      # We use focal ubuntu package for resolute
-      elif [ "${CODENAME}" = "resolute" ]
-      then
-          CODENAME="focal"
-      # We use buster debian package for trixie
-      elif [ "${CODENAME}" = "trixie" ]
-      then
-          CODENAME="buster"
       fi
   elif command -v zypper >/dev/null 2>&1
   then
@@ -196,13 +181,13 @@ install_dependencies () {
     if [ "${ID}" = "sles" ]
     then
       # If you are running the minimal image, you need to uncomment these commands
-        # adding module web scripting repo and his dependency module server application for PHP
-        # SUSEConnect --product sle-module-server-applications/15.6/x86_64
-        # SUSEConnect --product sle-module-web-scripting/15.6/x86_64
-        # download the prerequisites packages
-        ${PACKAGE_MANAGER} --non-interactive install php8-fpm php8
-        # create a default default php-fpm conf as it is required during the installer
-        cp /etc/php8/fpm/php-fpm.conf /etc/php8/fpm/php-fpm.conf.default
+      # adding module web scripting repo and his dependency module server application for PHP
+      # SUSEConnect --product sle-module-server-applications/15.6/x86_64
+      # SUSEConnect --product sle-module-web-scripting/15.6/x86_64
+      # download the prerequisites packages
+      ${PACKAGE_MANAGER} --non-interactive install php8-fpm php8
+      # create a default default php-fpm conf as it is required during the installer
+      cp /etc/php8/fpm/php-fpm.conf /etc/php8/fpm/php-fpm.conf.default
     fi
     cat << EOF | tee /etc/zypp/repos.d/php.repo > /dev/null
 [php]
@@ -220,14 +205,18 @@ baseurl=https://download.opensuse.org/repositories/server:/php:/extensions/${OS_
 gpgcheck=1
 gpgkey=https://download.opensuse.org/repositories/server:/php:/extensions/${OS_VERSION}/repodata/repomd.xml.key
 EOF
-  elif { [ "${PACKAGE_MANAGER}" = "yum" ] || [ "${PACKAGE_MANAGER}" = "dnf" ] ;} && [ "${OS_VERSION_MAJOR}" != "10" ]
+  elif { [ "${PACKAGE_MANAGER}" = "yum" ] || [ "${PACKAGE_MANAGER}" = "dnf" ] ;}
   then
     ${PACKAGE_MANAGER} install -y wget python3
-    
-    # Install PHP 8.2 from AppStream
-    ${PACKAGE_MANAGER} module -y reset php
-    ${PACKAGE_MANAGER} module -y enable php:8.2
-    ${PACKAGE_MANAGER} module -y install php:8.2
+    if [ "${OS_VERSION_MAJOR}" = "10" ]
+    then
+      ${PACKAGE_MANAGER} install -y php8.4
+    else
+      # Install PHP 8.2 from AppStream
+      ${PACKAGE_MANAGER} module -y reset php
+      ${PACKAGE_MANAGER} module -y enable php:8.2
+      ${PACKAGE_MANAGER} module -y install php:8.2
+    fi
   fi
 }
 
@@ -271,28 +260,18 @@ setup_repository () {
 
     cat << EOF | tee /etc/apt/sources.list.d/passbolt.sources > /dev/null
 Types: deb
-URIs: https://download.passbolt.com/${PASSBOLT_FLAVOUR}/${DISTRONAME}
+URIs: https://download.passbolt.com/server/${DISTRONAME}
 Suites: ${CODENAME}
 Components: ${PASSBOLT_BRANCH}
 Signed-By: ${PASSBOLT_KEYRING_FILE}
 EOF
     apt update
-  elif [ "${OS_VERSION_MAJOR}" -eq 9 ]
-  then
-    cat << EOF | tee /etc/yum.repos.d/passbolt.repo > /dev/null
-[passbolt-server]
-name=Passbolt Server
-baseurl=https://download.passbolt.com/${PASSBOLT_FLAVOUR}/rpm/el8/${PASSBOLT_BRANCH}
-enabled=1
-gpgcheck=1
-gpgkey=https://download.passbolt.com/pub.key
-EOF
   elif [ "${PACKAGE_MANAGER}" = "zypper" ]
   then
     cat << EOF | tee /etc/zypp/repos.d/passbolt.repo > /dev/null
 [passbolt-server]
 name=Passbolt Server
-baseurl=https://download.passbolt.com/${PASSBOLT_FLAVOUR}/rpm/opensuse/${PASSBOLT_BRANCH}
+baseurl=https://download.passbolt.com/server/opensuse/\$releasever_major/noarch/${PASSBOLT_BRANCH}
 enabled=1
 gpgcheck=1
 gpgkey=https://download.passbolt.com/pub.key
@@ -302,7 +281,7 @@ EOF
     cat << EOF | tee /etc/yum.repos.d/passbolt.repo > /dev/null
 [passbolt-server]
 name=Passbolt Server
-baseurl=https://download.passbolt.com/${PASSBOLT_FLAVOUR}/rpm/el8/${PASSBOLT_BRANCH}
+baseurl=https://download.passbolt.com/server/el/\$releasever_major/noarch/${PASSBOLT_BRANCH}
 enabled=1
 gpgcheck=1
 gpgkey=https://download.passbolt.com/pub.key
