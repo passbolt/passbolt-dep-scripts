@@ -141,17 +141,14 @@ os_detect () {
   elif command -v dnf >/dev/null 2>&1
   then
       PACKAGE_MANAGER=dnf
-  elif command -v yum >/dev/null 2>&1
-  then
-      PACKAGE_MANAGER=yum
   else
       echo "Can't find compatible operating system"
       echo "Exit"
       exit 1
   fi
 
-  # RHEL Family get OS major version (7, 8, 9)
-  if [ "${PACKAGE_MANAGER}" = "yum" ] || [ "${PACKAGE_MANAGER}" = "dnf" ] || [ "${PACKAGE_MANAGER}" = "zypper" ]
+  # Get major OS version for RHEL and derivatives (9, 10)
+  if [ "${PACKAGE_MANAGER}" = "dnf" ] || [ "${PACKAGE_MANAGER}" = "zypper" ]
   then
       if [ "${PACKAGE_MANAGER}" = "zypper" ]
       then
@@ -205,7 +202,7 @@ baseurl=https://download.opensuse.org/repositories/server:/php:/extensions/${OS_
 gpgcheck=1
 gpgkey=https://download.opensuse.org/repositories/server:/php:/extensions/${OS_VERSION}/repodata/repomd.xml.key
 EOF
-  elif { [ "${PACKAGE_MANAGER}" = "yum" ] || [ "${PACKAGE_MANAGER}" = "dnf" ] ;}
+  elif [ "${PACKAGE_MANAGER}" = "dnf" ]
   then
     ${PACKAGE_MANAGER} install -y wget python3
     if [ "${OS_VERSION_MAJOR}" = "10" ]
@@ -276,7 +273,7 @@ enabled=1
 gpgcheck=1
 gpgkey=https://download.passbolt.com/pub.key
 EOF
-  elif [ "${PACKAGE_MANAGER}" = "yum" ] || [ "${PACKAGE_MANAGER}" = "dnf" ]
+  elif [ "${PACKAGE_MANAGER}" = "dnf" ]
   then
     cat << EOF | tee /etc/yum.repos.d/passbolt.repo > /dev/null
 [passbolt-server]
@@ -285,17 +282,6 @@ baseurl=https://download.passbolt.com/server/el/\$releasever_major/noarch/${PASS
 enabled=1
 gpgcheck=1
 gpgkey=https://download.passbolt.com/pub.key
-EOF
-  fi
-  # Add MariaDB 10.5 repository for CentOS 7
-  if [ "${PACKAGE_MANAGER}" = "yum" ]
-  then
-    cat << EOF | tee /etc/yum.repos.d/mariadb.repo > /dev/null
-[mariadb]
-name = MariaDB
-baseurl = https://yum.mariadb.org/10.4/centos7-amd64
-gpgkey=https://yum.mariadb.org/RPM-GPG-KEY-MariaDB
-gpgcheck=1
 EOF
   fi
 }
