@@ -43,9 +43,13 @@ This script has been reported to work on the following operating systems:
 * Ubuntu 24.04
 * Ubuntu 26.04
 * Red Hat 9
+* Red Hat 10
 * RockyLinux 9
+* RockyLinux 10
 * AlmaLinux 9
+* AlmaLinux 10
 * Oracle Linux 9
+* Oracle Linux 10
 * OpenSUSE 16
 * SUSE Linux Enterprise Server 16
 
